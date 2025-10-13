@@ -62,7 +62,8 @@ def pil2base64(image: Image.Image):
 
 
 def call_claude_api(api_key: str, model: str, prompt: str, system_prompt: str, image: Optional[Tensor],
-                    max_tokens: int, temperature: float, seed: int = -1, endpoint: str = "https://api.anthropic.com"):
+                    max_tokens: int, temperature: float, seed: int = -1, timeout: int = 500,
+                    endpoint: str = "https://api.anthropic.com"):
     """Single function to call Claude API with text and optional image
 
     Note: Claude API does not natively support seed parameter for reproducible outputs.
@@ -118,7 +119,7 @@ def call_claude_api(api_key: str, model: str, prompt: str, system_prompt: str, i
     }
 
     # Make request
-    response = requests.post(url, json=data, headers=headers, timeout=60)
+    response = requests.post(url, json=data, headers=headers, timeout=timeout)
 
     # Handle errors
     if response.status_code != 200:
@@ -141,7 +142,7 @@ def call_claude_api(api_key: str, model: str, prompt: str, system_prompt: str, i
 
 
 def call_gemini_api(api_key: str, model: str, prompt: str, system_prompt: str, image: Optional[Tensor],
-                    max_tokens: int, temperature: float, seed: int = -1):
+                    max_tokens: int, temperature: float, seed: int = -1, timeout: int = 500):
     """Single function to call Gemini API with text and optional image
 
     Supports seed parameter for reproducible outputs when seed != -1.
@@ -208,7 +209,7 @@ def call_gemini_api(api_key: str, model: str, prompt: str, system_prompt: str, i
     }
 
     # Make request
-    response = requests.post(url, json=data, headers=headers, timeout=60)
+    response = requests.post(url, json=data, headers=headers, timeout=timeout)
 
     # Handle errors
     if response.status_code != 200:
@@ -253,6 +254,12 @@ class RazvLLMChat:
                     "control_after_generate": False,
                     "tooltip": "Random seed for reproducible results. -1 for random seed. Note: Only works with Gemini models, Claude doesn't support seeds."
                 }),
+                "timeout": ("INT", {
+                    "default": 500,
+                    "min": 10,
+                    "max": 3600,
+                    "tooltip": "Request timeout in seconds. Increase for large text processing (default: 500s)"
+                }),
             },
             "optional": {
                 "system_prompt": ("STRING", {"multiline": True, "default": ""}),
@@ -266,7 +273,7 @@ class RazvLLMChat:
     CATEGORY = "Razv LLM"
 
     def chat(self, api_key: str, model: str, prompt: str, max_tokens: int, temperature: float, seed: int,
-             system_prompt: str = "", image: Optional[Tensor] = None):
+             timeout: int, system_prompt: str = "", image: Optional[Tensor] = None):
 
         # Check for API key in environment if not provided
         if not api_key or api_key.strip() == "":
@@ -291,7 +298,8 @@ class RazvLLMChat:
                 image=image,
                 max_tokens=max_tokens,
                 temperature=temperature,
-                seed=seed
+                seed=seed,
+                timeout=timeout
             )
         else:
             response = call_claude_api(
@@ -302,7 +310,8 @@ class RazvLLMChat:
                 image=image,
                 max_tokens=max_tokens,
                 temperature=temperature,
-                seed=seed
+                seed=seed,
+                timeout=timeout
             )
 
         return (response,)
